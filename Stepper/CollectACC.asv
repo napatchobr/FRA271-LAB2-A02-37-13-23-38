@@ -1,0 +1,250 @@
+clear; clc; close all;
+
+%% 1. ตั้งค่าชื่อโมเดล Simulink และพารามิเตอร์การทดลอง
+modelName      = 'datacollector';          % ชื่อไฟล์ .slx ของคุณ
+microStep      = 1;                        % Full Step (Full Drive: M0=0, M1=0, M2=0)
+stepsPerRev    = 200 * microStep;
+
+% ตั้งค่าลอจิกควบคุมทิศทาง (DIR) และเปิด/ปิดไดรเวอร์ (EN)
+dirVal         = '1';                      % ทิศทางการหมุน ('1' หรือ '0')
+enActiveVal    = '1';                      % ค่า EN ตอนสั่งให้มอเตอร์ทำงาน (แก้เป็น '0' หากบอร์ดเป็น Active-Low)
+enDisableVal   = '0';                      % ค่า EN ตอนสั่งตัดกำลังมอเตอร์ (แก้เป็น '1' หากบอร์ดเป็น Active-Low)
+
+stepIncrements = [50, 100, 200, 500];      % รูปแบบการเพิ่มความถี่ทีละ 50, 100, 200, 500 Hz
+maxFreqLimit   = 4000;                     % เพดานความถี่สูงสุด (Hz)
+stepDuration   = 0.5;                      % ค้างในแต่ละขั้นความถี่ 0.5 วินาที
+lossThresh     = 0.85;                     % เกณฑ์ Lost Step: ความเร็วจริง < 85% ของค่าทฤษฎี
+filterWindow   = 25;                       % ขนาดหน้าต่าง Gaussian Filter
+
+% โหลดโมเดล Simulink ขึ้นมาเตรียมพร้อม
+if ~bdIsLoaded(modelName)
+    load_system(modelName);
+end
+
+% ตั้งค่าโหมด Full Step (M0, M1, M2), ทิศทาง (DIR), สถานะ EN และรีเซ็ตความถี่เป็น 0
+set_param([modelName '/M0'], 'Value', '0');
+set_param([modelName '/M1'], 'Value', '0');
+set_param([modelName '/M2'], 'Value', '0');
+set_param([modelName '/DIR'], 'Value', dirVal);
+set_param([modelName '/EN'], 'Value', enDisableVal);
+set_param([modelName '/Stepper Frequency'], 'Value', '0');
+
+%% 2. เตรียมโครงสร้างตัวแปรสำหรับเก็บลงไฟล์ .mat
+AccelRampData.mcu            = 'Nucleo-G474RE';
+AccelRampData.modeName       = 'FullStep';
+AccelRampData.microStep      = microStep;
+AccelRampData.stepDuration   = stepDuration;
+AccelRampData.stepIncrements = stepIncrements;
+
+fprintf('เริ่มการทดสอบ Full Step ผ่าน Simulink (%d รูปแบบ | ขั้นละ %.1f วินาที)\n', ...
+        numel(stepIncrements), stepDuration);
+fprintf('====================================================================\n');
+
+try
+    for m = 1:numel(stepIncrements)
+        df           = stepIncrements(m);
+        freqSequence = df : df : maxFreqLimit;
+        fieldName    = sprintf('RampStep_%dHz', df);
+        
+        fprintf('\n[รูปแบบที่ %d/%d] เพิ่มความถี่ทีละ %d Hz (ทุก %.1f s)\n', ...
+                m, numel(stepIncrements), df, stepDuration);
+        fprintf('--------------------------------------------------------------------\n');
+        
+        % ตั้งความถี่เป็น 0, ตั้ง DIR และเปิด EN ก่อนเริ่มรัน Simulink
+        set_param([modelName '/Stepper Frequency'], 'Value', '0');
+        set_param([modelName '/DIR'], 'Value', dirVal);
+        set_param([modelName '/EN'], 'Value', enActiveVal);
+        set_param(modelName, 'SimulationCommand', 'start');
+        
+        % รอจนกว่า Simulink จะเข้าสู่สถานะ Running และเปิดพอร์ต Serial สำเร็จ
+        while ~strcmp(get_param(modelName, 'SimulationStatus'), 'running')
+            pause(0.05);
+        end
+        pause(0.5); % รอให้การสื่อสาร Serial เสถียร
+        
+        % เชื่อมต่อ RuntimeObject เพื่ออ่านค่าจากบล็อก Host Serial Rx1 (Port 2: Motor Angular Velocity)
+        rtoRx = get_param([modelName '/Host Serial Rx1'], 'RuntimeObject');
+        
+        cmdTimeLog   = [];
+        cmdFreqLog   = [];
+        stepSummary  = struct();
+        isLostStep   = false;
+        lostFreq     = NaN;
+        
+        tRunStart = tic;
+        
+        for idx = 1:numel(freqSequence)
+            targetFreq = freqSequence(idx);
+            omegaTheo  = (targetFreq / stepsPerRev) * 2 * pi;
+            
+            % อัปเดตค่าความถี่เข้าบล็อก Stepper Frequency แบบ Real-time
+            tCmdNow = toc(tRunStart);
+            set_param([modelName '/Stepper Frequency'], 'Value', num2str(targetFreq));
+            set_param(modelName, 'SimulationCommand', 'update');
+            
+            cmdTimeLog(end+1, 1) = tCmdNow;    %#ok<AGROW>
+            cmdFreqLog(end+1, 1) = targetFreq; %#ok<AGROW>
+            
+            tStepStart   = tic;
+            stepOmegaVec = [];
+            
+            % เฝ้าดูค่าความเร็วจริงตลอด 0.5 วินาทีของขั้นนี้
+            while toc(tStepStart) < stepDuration
+                wLive = abs(double(rtoRx.OutputPort(2).Data)); % อ่านค่า Motor Angular Velocity สดๆ
+                
+                % เก็บช่วงครึ่งหลัง (0.25 - 0.50 s) ไว้ตรวจสอบ Lost Step
+                if toc(tStepStart) >= (stepDuration * 0.5)
+                    stepOmegaVec(end+1) = wLive; %#ok<AGROW>
+                end
+                pause(0.01); % สุ่มอ่านทุก 10 ms โดยไม่หน่วง Simulink
+            end
+            
+            if isempty(stepOmegaVec)
+                wSteady = 0;
+            else
+                wSteady = mean(stepOmegaVec);
+            end
+            
+            lossPct = max(0, (1 - (wSteady / omegaTheo)) * 100);
+            
+            stepSummary(idx).freq_hz    = targetFreq;
+            stepSummary(idx).omega_theo = omegaTheo;
+            stepSummary(idx).omega_meas = wSteady;
+            stepSummary(idx).loss_pct   = lossPct;
+            
+            fprintf('  Step %2d | Cmd: %4d Hz | Theo: %6.2f rad/s | Meas: %6.2f rad/s | Loss: %5.1f%%\n', ...
+                    idx, targetFreq, omegaTheo, wSteady, lossPct);
+            
+            % ตรวจจับ Lost Step และสั่งหยุดการทดสอบรูปแบบนี้ทันที
+            if wSteady < (lossThresh * omegaTheo)
+                isLostStep = true;
+                lostFreq   = targetFreq;
+                fprintf('  >>> พบ LOST STEP ที่ %d Hz! สั่งหยุดมอเตอร์ <<<\n', lostFreq);
+                break;
+            end
+        end
+        
+        % สั่งความถี่เป็น 0 และตัด EN ก่อนกด Stop Simulink
+        set_param([modelName '/Stepper Frequency'], 'Value', '0');
+        set_param([modelName '/EN'], 'Value', enDisableVal);
+        set_param(modelName, 'SimulationCommand', 'update');
+        pause(0.2);
+        set_param(modelName, 'SimulationCommand', 'stop');
+        
+        % รอจนกว่า Simulink จะหยุดและส่งข้อมูลลง Workspace เรียบร้อย
+        while ~strcmp(get_param(modelName, 'SimulationStatus'), 'stopped')
+            pause(0.05);
+        end
+        pause(0.3);
+        
+        % ดึงข้อมูลความละเอียดสูง (1 kHz) จากตัวแปร dc_data ที่ Simulink บันทึกไว้
+        if evalin('base', 'exist(''dc_data'', ''var'')')
+            dcTs         = evalin('base', 'dc_data');
+            timeRaw      = dcTs.Time;
+            omegaRaw     = abs(double(dcTs.Data(:, 1))); % คอลัมน์ 1 ของ Mux คือ Motor Angular Velocity
+            currentFilt  = double(dcTs.Data(:, 2));      % คอลัมน์ 2 ของ Mux คือ Current หลัง Moving Average
+        else
+            % กรณีสำรอง: ดึงจาก logsout (Motor Angular Velocity)
+            logsOut      = evalin('base', 'logsout');
+            velSig       = logsOut.get('Motor Angular Velocity').Values;
+            timeRaw      = velSig.Time;
+            omegaRaw     = abs(double(velSig.Data));
+            currentFilt  = nan(size(timeRaw));
+        end
+        
+        % จับคู่ค่าความถี่คำสั่ง (freq_cmd) ให้ตรงกับแกนเวลาของ Simulink
+        freqCmdSeries = zeros(size(timeRaw));
+        for k = 1:numel(cmdTimeLog)
+            freqCmdSeries(timeRaw >= cmdTimeLog(k)) = cmdFreqLog(k);
+        end
+        omegaTheoSeries = (freqCmdSeries / stepsPerRev) * 2 * pi;
+        
+        % กรองสัญญาณความเร็วและคำนวณความเร่งเชิงมุม (alpha = dw/dt)
+        [timeUnique, uIdx] = unique(timeRaw, 'stable');
+        omegaRawUnique     = omegaRaw(uIdx);
+        freqCmdUnique      = freqCmdSeries(uIdx);
+        omegaTheoUnique    = omegaTheoSeries(uIdx);
+        currentUnique      = currentFilt(uIdx);
+        
+        omegaFilt = smoothdata(omegaRawUnique, 'gaussian', filterWindow);
+        alphaMeas = gradient(omegaFilt, timeUnique);
+        
+        if isLostStep
+            validIdx = (freqCmdUnique > 0) & (freqCmdUnique < lostFreq);
+        else
+            validIdx = freqCmdUnique > 0;
+        end
+        
+        if any(validIdx)
+            alphaMaxValid = max(alphaMeas(validIdx));
+        else
+            alphaMaxValid = max(alphaMeas);
+        end
+        
+        fprintf('  => ความเร่งสูงสุดก่อน Lost Step (Ramp +%d Hz): %.2f rad/s^2\n', df, alphaMaxValid);
+        
+        % บันทึกข้อมูลของรูปแบบนี้ลง Structure
+        AccelRampData.(fieldName).step_increment_hz = df;
+        AccelRampData.(fieldName).freq_sequence     = freqSequence(1:idx);
+        AccelRampData.(fieldName).time              = timeUnique;
+        AccelRampData.(fieldName).freq_cmd          = freqCmdUnique;
+        AccelRampData.(fieldName).omega_theo        = omegaTheoUnique;
+        AccelRampData.(fieldName).omega_raw         = omegaRawUnique;
+        AccelRampData.(fieldName).omega_filt        = omegaFilt;
+        AccelRampData.(fieldName).current_filtered  = currentUnique;
+        AccelRampData.(fieldName).angular_accel     = alphaMeas;
+        AccelRampData.(fieldName).alpha_max_valid   = alphaMaxValid;
+        AccelRampData.(fieldName).is_lost_step      = isLostStep;
+        AccelRampData.(fieldName).lost_freq_hz      = lostFreq;
+        AccelRampData.(fieldName).stepSummary       = stepSummary;
+        
+        % พักให้โรเตอร์นิ่งสนิทก่อนเริ่มรูปแบบถัดไป
+        pause(1.5);
+    end
+catch ME
+    set_param([modelName '/Stepper Frequency'], 'Value', '0');
+    set_param([modelName '/EN'], 'Value', enDisableVal);
+    if strcmp(get_param(modelName, 'SimulationStatus'), 'running')
+        set_param(modelName, 'SimulationCommand', 'update');
+        pause(0.1);
+        set_param(modelName, 'SimulationCommand', 'stop');
+    end
+    rethrow(ME);
+end
+
+%% 3. บันทึกข้อมูลทั้งหมดลงไฟล์ .mat
+saveFileName = 'Lab2_3_Simulink_FullStep_MultiRamp_Accel.mat';
+save(saveFileName, 'AccelRampData');
+fprintf('\n====================================================================\n');
+fprintf('บันทึกข้อมูลทั้ง %d รูปแบบลงไฟล์ "%s" เรียบร้อยแล้ว\n', numel(stepIncrements), saveFileName);
+
+%% 4. พล็อตกราฟเปรียบเทียบทั้ง 4 รูปแบบ
+colors = turbo(numel(stepIncrements));
+figure('Name', 'Simulink Full Step Acceleration Ramp', 'Color', 'w', 'Position', [70, 50, 1150, 720]);
+
+for m = 1:numel(stepIncrements)
+    df        = stepIncrements(m);
+    fieldName = sprintf('RampStep_%dHz', df);
+    d         = AccelRampData.(fieldName);
+    
+    lbl = sprintf('Step +%d Hz/0.5s (Lost @ %d Hz | \\alpha_{max}=%.1f rad/s^2)', ...
+                  df, d.lost_freq_hz, d.alpha_max_valid);
+    
+    subplot(2, 1, 1); hold on; grid on;
+    plot(d.time, d.omega_filt, '-', 'Color', colors(m,:), 'LineWidth', 1.7, 'DisplayName', lbl);
+    
+    subplot(2, 1, 2); hold on; grid on;
+    plot(d.time, d.angular_accel, '-', 'Color', colors(m,:), 'LineWidth', 1.5, 'DisplayName', sprintf('Step +%d Hz', df));
+end
+
+subplot(2, 1, 1);
+ylabel('Angular Velocity \omega (rad/s)');
+title('Nucleo-G474RE Full Step Response (+50, +100, +200, +500 Hz every 0.5 s)');
+legend('Location', 'northwest');
+
+subplot(2, 1, 2);
+yline(0, ':k', 'HandleVisibility', 'off');
+xlabel('Time (s)');
+ylabel('Angular Acceleration \alpha (rad/s^2)');
+title('Measured Angular Acceleration (\alpha = d\omega/dt) Across Ramp Rates');
+legend('Location', 'northwest');
