@@ -1,0 +1,7 @@
+direction,speed_ref_rpm,n_scope,sample_SD_Hz,minimum_Hz,maximum_Hz,CV_percent
+Forward,1542,7,3.74,167.50,177.94,2.16
+Forward,3582,7,10.62,389.95,414.08,2.61
+Forward,6078,4,8.49,684.35,704.23,1.22
+Reverse,-1542,9,1.90,171.62,177.94,1.08
+Reverse,-3582,3,10.28,386.60,406.87,2.58
+Reverse,-6012,3,16.28,646.35,678.54,2.45

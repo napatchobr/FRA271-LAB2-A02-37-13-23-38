@@ -1,0 +1,15 @@
+direction,speed_ref_rpm,mechanical_speed_rpm,source_filename,source_path
+Forward,1542,1482,Fwd1542_MotorPilot_01_1482rpm.png,Raw_Data/SetA/1_Fwd_1542rpm/MotorPilot/Fwd1542_MotorPilot_01_1482rpm.png
+Forward,1542,1422,Fwd1542_MotorPilot_02_1422rpm.png,Raw_Data/SetA/1_Fwd_1542rpm/MotorPilot/Fwd1542_MotorPilot_02_1422rpm.png
+Forward,1542,1542,Fwd1542_MotorPilot_03_1542rpm.png,Raw_Data/SetA/1_Fwd_1542rpm/MotorPilot/Fwd1542_MotorPilot_03_1542rpm.png
+Forward,3582,3252,Fwd3582_MotorPilot_01_3252rpm.png,Raw_Data/SetA/2_Fwd_3582rpm/MotorPilot/Fwd3582_MotorPilot_01_3252rpm.png
+Forward,6078,5982,Fwd6078_MotorPilot_01_5982rpm.png,Raw_Data/SetA/3_Fwd_6078rpm/MotorPilot/Fwd6078_MotorPilot_01_5982rpm.png
+Forward,6078,5754,Fwd6078_MotorPilot_02_5754rpm.png,Raw_Data/SetA/3_Fwd_6078rpm/MotorPilot/Fwd6078_MotorPilot_02_5754rpm.png
+Reverse,-1542,-1458,Rev1542_MotorPilot_01_-1458rpm.png,Raw_Data/SetA/4_Rev_1542rpm/MotorPilot/Rev1542_MotorPilot_01_-1458rpm.png
+Reverse,-1542,-1506,Rev1542_MotorPilot_02_-1506rpm.png,Raw_Data/SetA/4_Rev_1542rpm/MotorPilot/Rev1542_MotorPilot_02_-1506rpm.png
+Reverse,-3582,-3378,Rev3582_MotorPilot_01_-3378rpm.png,Raw_Data/SetA/5_Rev_3582rpm/MotorPilot/Rev3582_MotorPilot_01_-3378rpm.png
+Reverse,-3582,-3474,Rev3582_MotorPilot_02_-3474rpm.png,Raw_Data/SetA/5_Rev_3582rpm/MotorPilot/Rev3582_MotorPilot_02_-3474rpm.png
+Reverse,-3582,-3510,Rev3582_MotorPilot_03_-3510rpm.png,Raw_Data/SetA/5_Rev_3582rpm/MotorPilot/Rev3582_MotorPilot_03_-3510rpm.png
+Reverse,-6012,-5460,Rev6012_MotorPilot_01_-5460rpm.png,Raw_Data/SetA/6_Rev_6012rpm/MotorPilot/Rev6012_MotorPilot_01_-5460rpm.png
+Reverse,-6012,-5940,Rev6012_MotorPilot_02_-5940rpm.png,Raw_Data/SetA/6_Rev_6012rpm/MotorPilot/Rev6012_MotorPilot_02_-5940rpm.png
+Reverse,-6012,-5790,Rev6012_MotorPilot_03_-5790rpm.png,Raw_Data/SetA/6_Rev_6012rpm/MotorPilot/Rev6012_MotorPilot_03_-5790rpm.png

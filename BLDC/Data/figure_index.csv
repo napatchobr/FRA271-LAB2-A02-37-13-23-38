@@ -1,0 +1,14 @@
+path,report_location,provenance
+Figures/Theory/three_phase_trapezoidal_back_emf.png,Main report Fig 1,existing embedded PNG; not regenerated
+Figures/Theory/six_step_commutation.png,Main report Fig 2,existing embedded PNG; not regenerated
+Figures/Experimental/motor_pilot_forward.png,Main report Fig 3a,existing embedded PNG; not regenerated
+Figures/Experimental/motor_pilot_reverse.png,Main report Fig 3b,existing embedded PNG; not regenerated
+Figures/Experimental/electrical_period_CH2.png,Main report Fig 4,existing embedded PNG; not regenerated
+Figures/Experimental/voltage_envelope_forward.png,Main report Fig 5a,existing embedded PNG; not regenerated
+Figures/Experimental/voltage_envelope_reverse.png,Main report Fig 5b,existing embedded PNG; not regenerated
+Figures/Experimental/phase_shift_forward.png,Main report Fig 6a,existing embedded PNG; not regenerated
+Figures/Experimental/phase_shift_reverse.png,Main report Fig 6b,existing embedded PNG; not regenerated
+Figures/Theory/forward_reverse_phase_sequence.png,Main report Fig 7,existing embedded PNG; not regenerated
+Figures/Experimental/speed_vs_frequency.png,Main report Fig 8,existing embedded PNG; not regenerated
+Figures/Experimental/calculated_vs_pilot_speed.png,Main report Fig 9,existing embedded PNG; not regenerated
+Figures/Experimental/pwm_period_CH2.png,Appendix Fig B.2,existing embedded PNG; not regenerated

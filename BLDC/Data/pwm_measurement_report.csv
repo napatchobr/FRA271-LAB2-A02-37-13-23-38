@@ -1,0 +1,2 @@
+source_filename,channel,time_scale_us_per_div,x1_px,x2_px,x3_px,x4_px,period_us,frequency_kHz,source_path
+Fwd1542_PWM_01_5us.png,CH2,5,280,423,566,709,14.30,69.93,Raw_Data/SetA/1_Fwd_1542rpm/Scope_PWM/Fwd1542_PWM_01_5us.png

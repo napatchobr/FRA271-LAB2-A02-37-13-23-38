@@ -1,0 +1,7 @@
+direction,speed_ref_rpm,n_scope,n_pilot,mean_frequency_Hz,calculated_speed_magnitude_rpm,pilot_speed_magnitude_rpm,signed_difference_percent
+Forward,1542,7,3,173.40,1486.3,1482,+0.29
+Forward,3582,7,1,406.19,3481.6,3252,+7.06
+Forward,6078,4,2,696.34,5968.6,5868,+1.71
+Reverse,-1542,9,2,176.30,1511.2,1482,+1.97
+Reverse,-3582,3,3,397.72,3409.0,3454,-1.30
+Reverse,-6012,3,3,663.85,5690.2,5730,-0.70

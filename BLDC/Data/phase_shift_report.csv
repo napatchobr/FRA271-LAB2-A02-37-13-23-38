@@ -1,0 +1,7 @@
+direction,speed_ref_rpm,local_period_ms,channel_sequence,delta_t_ms,phase_shift_electrical_deg
+Forward,6078,1.44,CH1 ไป CH2,0.49,122.5
+Reverse,-6012,1.49,CH1 ไป CH3,0.48,116.0
+Forward,6078,1.44,CH2 ไป CH3,0.47,117.5
+Reverse,-6012,1.49,CH3 ไป CH2,0.51,123.2
+Forward,6078,1.44,CH3 ไป CH1,0.48,120.0
+Reverse,-6012,1.49,CH2 ไป CH1,0.50,120.8

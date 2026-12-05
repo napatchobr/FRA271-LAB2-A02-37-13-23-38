@@ -1,0 +1,3 @@
+direction,speed_ref_rpm,rise_us,upper_plateau_us,fall_us,lower_plateau_us
+Forward,6078,236,484,204,500
+Reverse,-6012,268,468,240,492

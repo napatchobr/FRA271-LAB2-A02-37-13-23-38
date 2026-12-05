@@ -1,0 +1,3 @@
+metric,value,unit,basis
+MAE,74.75,rpm,six condition means
+RMSE,105.93,rpm,six condition means
